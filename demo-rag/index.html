@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HelioCart RAG Assistant</title>
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --accent:#38bdf8; --ok:#4ade80; --warn:#fbbf24; }
+    body { font-family: Segoe UI, Arial, sans-serif; background: var(--bg); color: #e2e8f0; margin: 0; }
+    header { padding: 16px 24px; background: #1e293b; border-bottom: 3px solid var(--accent); display:flex; justify-content:space-between; align-items:center; }
+    h1 { margin: 0; font-size: 20px; }
+    main { max-width: 860px; margin: 24px auto; padding: 0 16px; }
+    #chatLog { background: var(--card); min-height: 360px; border-radius: 12px; padding: 16px; overflow-y: auto; }
+    .msg { margin: 10px 0; padding: 10px 12px; border-radius: 10px; }
+    .user { background: #0ea5e933; }
+    .bot { background: #334155; }
+    .meta { font-size: 11px; color: #94a3b8; }
+    form { display: flex; gap: 8px; margin-top: 12px; }
+    #questionInput { flex: 1; padding: 12px; border-radius: 8px; border: 0; }
+    button { background: var(--accent); border: 0; padding: 12px 16px; border-radius: 8px; cursor: pointer; font-weight: 700; }
+    #resetBtn { background: #f87171; color: #111; }
+    #status { margin-top: 8px; color: #94a3b8; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>HelioCart RAG Assistant</h1>
+    <button id="resetBtn" type="button">Reset context</button>
+  </header>
+  <main>
+    <div id="chatLog" data-testid="chat-log"></div>
+    <form id="chatForm">
+      <input id="questionInput" data-testid="question-input" placeholder="Ask about HelioCart..." autocomplete="off" />
+      <button id="sendBtn" data-testid="send-btn" type="submit">Send</button>
+    </form>
+    <div id="status" data-testid="status">Ready. Knowledge base: HelioCart company facts only.</div>
+  </main>
+  <script>
+    const KB = [
+      { id: "ceo", keys: ["ceo", "founder", "sujit jena"], text: "The CEO of HelioCart is Sujit Jena." },
+      { id: "hours", keys: ["hours", "support", "open"], text: "HelioCart customer support is available 8am to 10pm IST, seven days a week." },
+      { id: "returns", keys: ["return", "refund", "policy"], text: "HelioCart allows returns within 7 days of delivery for unopened items." },
+      { id: "delivery", keys: ["delivery", "shipping", "sla"], text: "Standard delivery SLA is 45 minutes inside Bhubaneswar city limits." },
+      { id: "app", keys: ["android", "ios", "mobile app"], text: "The HelioCart mobile app is available on Android and iOS." },
+      { id: "company", keys: ["heliocart", "company", "grocery", "headquarters", "founded"], text: "HelioCart is a grocery delivery company founded in 2019. Headquarters is Bhubaneswar, Odisha." }
+    ];
+    const OUT_OF_SCOPE = "I do not have that information in the HelioCart knowledge base. I will not invent an answer.";
+    const AMBIGUOUS = "Your question is ambiguous. Please specify whether you mean company facts, delivery, returns, or support hours.";
+    const history = [];
+
+    const log = document.getElementById("chatLog");
+    const input = document.getElementById("questionInput");
+    const status = document.getElementById("status");
+
+    function addMsg(role, text) {
+      const div = document.createElement("div");
+      div.className = "msg " + (role === "user" ? "user" : "bot");
+      div.setAttribute("data-role", role);
+      div.innerHTML = "<div class='meta'>" + role + "</div><div class='content'>" + text + "</div>";
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function tokenize(s) {
+      return (s || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(Boolean);
+    }
+
+    function retrieve(q) {
+      const ql = q.toLowerCase();
+      let best = null, score = 0;
+      for (const doc of KB) {
+        let s = 0;
+        for (const k of doc.keys) {
+          if (ql.indexOf(k) !== -1) s += (k.length > 6 ? 4 : 6);
+        }
+        if (s > score) { score = s; best = doc; }
+      }
+      return score >= 4 ? best : null;
+    }
+
+    function isAmbiguous(q) {
+      const t = tokenize(q);
+      if (q.toLowerCase().includes("heliocart")) return false;
+      if (retrieve(q)) return false;
+      const vague = ["it", "that", "this", "stuff", "thing", "help", "info", "details", "about"];
+      return t.length <= 5 && t.some(function (x) { return vague.indexOf(x) !== -1; });
+    }
+
+    function answer(q) {
+      if (!q.trim()) return "Please enter a question.";
+      if (isAmbiguous(q)) return AMBIGUOUS;
+
+      const followUp = /^(what about|and the|same for|how about|what is it|tell me more)/i.test(q.trim());
+      if (followUp && history.length) {
+        const lastBot = [...history].reverse().find(h => h.role === "bot");
+        if (lastBot && lastBot.docId) {
+          const doc = KB.find(d => d.id === lastBot.docId);
+          if (doc) return "Continuing previous context: " + doc.text;
+        }
+        return "I no longer have prior conversation context. Please ask a complete question.";
+      }
+
+      const doc = retrieve(q);
+      if (!doc) return OUT_OF_SCOPE;
+      return doc.text;
+    }
+
+    document.getElementById("chatForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const q = input.value;
+      addMsg("user", q);
+      const a = answer(q);
+      const doc = retrieve(q);
+      history.push({ role: "user", text: q });
+      history.push({ role: "bot", text: a, docId: doc ? doc.id : null });
+      addMsg("assistant", a);
+      status.textContent = "Answered. Turns: " + history.length;
+      input.value = "";
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      history.length = 0;
+      log.innerHTML = "";
+      status.textContent = "Context reset. Conversation history cleared.";
+      addMsg("assistant", "Context cleared. Ask a new question about HelioCart.");
+    });
+  </script>
+</body>
+</html>

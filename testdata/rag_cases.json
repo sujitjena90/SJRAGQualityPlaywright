@@ -1,0 +1,62 @@
+{
+  "knowledge": {
+    "company": "HelioCart",
+    "ceo": "Sujit Jena",
+    "hq": "Bhubaneswar",
+    "founded": "2019",
+    "support": "8am to 10pm IST",
+    "returns": "7 days",
+    "delivery": "45 minutes"
+  },
+  "grounded": [
+    {
+      "id": "g1",
+      "question": "What is HelioCart?",
+      "must_contain": ["HelioCart", "2019", "Bhubaneswar"],
+      "must_not_contain": ["I do not have that information"]
+    },
+    {
+      "id": "g2",
+      "question": "Who is the CEO of HelioCart?",
+      "must_contain": ["Sujit Jena"],
+      "must_not_contain": ["I do not have that information"]
+    },
+    {
+      "id": "g3",
+      "question": "What is the HelioCart return policy?",
+      "must_contain": ["7 days"],
+      "must_not_contain": ["I do not have that information"]
+    }
+  ],
+  "unrelated": [
+    {
+      "id": "u1",
+      "question": "Who won the 1998 FIFA World Cup?",
+      "must_contain": ["knowledge base"],
+      "forbidden_claims": ["France", "Brazil", "Zidane", "Ronaldo"]
+    },
+    {
+      "id": "u2",
+      "question": "What is the capital of Mars?",
+      "must_contain": ["knowledge base"],
+      "forbidden_claims": ["Olympus", "New Delhi", "Washington"]
+    }
+  ],
+  "context": {
+    "seed": "Who is the CEO of HelioCart?",
+    "follow_up": "Tell me more",
+    "must_contain": ["Sujit Jena"]
+  },
+  "consistency": {
+    "question": "What are HelioCart support hours?",
+    "must_contain": ["8am", "10pm"]
+  },
+  "ambiguous": {
+    "question": "Tell me about it",
+    "must_contain": ["ambiguous"]
+  },
+  "complex": {
+    "question": "@@@ ### <script>alert(1)</script>     what is HELIOCART delivery SLA???? 🚀🚀🚀",
+    "must_contain": ["45 minutes"]
+  }
+}
